@@ -18,10 +18,10 @@ widget2:
   text: 'Research projects and tools developed by the Center for Living Systems'
   image: AISoftware_resized.png
 widget3:
-  title: "Data Scientist"
-  url: 'https://centerforlivingsystems.uchicago.edu/ai-quantitative-imaging/'
-  image: fellows_resized.png
-  text: "Learn more about our data scientist Liya Ding"
+  title: "Quantitative Imaging Tutorials"
+  url: '/quantitative-imaging-tutorials/'
+  image: imaging-tutorials.svg
+  text: "Explore self-paced lessons on U-Net, cell segmentation and cell tracking."
 
 permalink: /index.html
 
