@@ -1,10 +1,14 @@
 ---
 layout: page
 title: "Quantitative Imaging Tutorials"
-header:
-  image_fullwidth: main_masthead.png
+header: false
 permalink: /quantitative-imaging-tutorials/
 ---
+
+<style>
+#top-of-page > .row.t30{margin-top:1rem!important}
+article > header h1{margin-top:0}
+</style>
 
 Learn to analyze microscopy images at your own pace with the CLS AI+ Quantitative Imaging Facility.
 
