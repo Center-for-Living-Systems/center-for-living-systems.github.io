@@ -1,0 +1,357 @@
+---
+layout: page
+title: "U-Net for Biological Imaging: Segmentation and Beyond"
+header:
+  image_fullwidth: main_masthead.png
+permalink: /quantitative-imaging-tutorials/unet/
+---
+<style>
+.unet-course{color:#233945}
+.unet-course h2{border-top:2px solid #822638;padding-top:1rem;margin-top:2.2rem;font-size:1.75rem;scroll-margin-top:5rem}
+.unet-course h3{font-size:1.32rem;scroll-margin-top:5rem}
+.unet-course figure{margin:1.5rem 0;text-align:center}
+.unet-course figure img{width:var(--size);height:auto;max-width:100%}
+.unet-course figcaption{font-size:.95rem;line-height:1.5;margin:.65rem auto;text-align:center;color:#47555c}
+.unet-course nav{display:grid;gap:.5rem;padding:1.2rem;background:#f1f5f5;scroll-margin-top:5rem}
+.unet-course aside{padding:.9rem 1rem;border-left:4px solid #822638;background:#fbf5f4;margin:1rem 0;line-height:1.5}
+.unet-course table{width:100%;overflow-wrap:anywhere}
+.unet-course a{text-decoration:underline;text-underline-offset:3px}
+@media(max-width:640px){.unet-course figure img{width:100%}.unet-course td,.unet-course th{padding:.35rem}}
+</style>
+<div class="unet-course">
+<p><a href="/quantitative-imaging-tutorials/">← Quantitative Imaging Tutorials</a></p>
+<p>Liya Ding · CLS AI+ Quantitative Imaging Seminar · November 10, 2026</p>
+<aside><strong>Under development.</strong> This tutorial is a working draft. The Colab notebooks and data access instructions are still being tested. Validate predictions on your own images before using them for research.</aside>
+<nav id="contents" aria-label="Tutorial chapters"><strong>In this tutorial</strong>
+<a href="#lesson-index">01 · U-Net for biological imaging</a>
+<a href="#lesson-architecture">02 · How U-Net works</a>
+<a href="#lesson-masks">03 · From patches to individual cells</a>
+<a href="#lesson-prediction">04 · Beyond segmentation</a>
+<a href="#lesson-training">05 · Preparing data and training</a>
+<a href="#lesson-lab">06 · U-Net in Google Colab</a>
+<a href="#lesson-extensions">07 · Extensions and evaluation</a>
+</nav>
+<p><small>Select any figure to open it at full size.</small></p>
+<h2 id="lesson-index">01 · U-Net for biological imaging</h2>
+<p><em>Segmentation and Beyond · Seminar slides 1–6 · Working draft</em></p>
+<h3 id="three-bioimaging-tasks">Three bioimaging tasks</h3>
+<div style="overflow-x:auto"><table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Question</th>
+<th>Task</th>
+<th>Target</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Where are the objects?</td>
+<td>Segmentation</td>
+<td>A labeled mask</td>
+</tr>
+<tr class="even">
+<td>Can we recover a useful signal?</td>
+<td>Denoising</td>
+<td>A higher signal-to-noise image</td>
+</tr>
+<tr class="odd">
+<td>What can this image reveal about another structure?</td>
+<td>Label-free prediction</td>
+<td>A measured fluorescence channel</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="why-is-biomedical-image-segmentation-challenging">Why is biomedical image segmentation challenging?</h3>
+<p>Pixels inside and outside an organ can have similar intensities. A boundary may disappear where two tissues meet. Even when local texture looks similar, the surrounding anatomy can help identify which organ a pixel belongs to.</p>
+<figure style="--size:50%">
+<a href="/images/unet/fig8.jpg"><img loading="lazy" src="/images/unet/fig8.jpg" alt="Segmentation results compared with reference masks in 2D and 3D."></a>
+</figure>
+<h3 id="why-u-net">Why U-Net?</h3>
+<p>Ronneberger and colleagues introduced U-Net for biomedical image segmentation in 2015. It combines detailed spatial information with a wider view of the image. A single forward pass predicts many pixels at once. When labeled images are scarce, augmentation lets the network see plausible variations of each example.</p>
+<figure style="--size:50%">
+<a href="/images/unet/unet_structure.png"><img loading="lazy" src="/images/unet/unet_structure.png" alt="U-Net encoder, skip connections and decoder."></a>
+</figure>
+<h3 id="learning-from-paired-examples">Learning from paired examples</h3>
+<p>For each training image or patch, supply an aligned target. For a segmentation task, this is a mask. The seminar uses examples from TissueNet and LIVECell.</p>
+<figure style="--size:100%">
+<a href="/images/unet/paired_training.png"><img loading="lazy" src="/images/unet/paired_training.png" alt="From left to right, input, reference mask, and prediction."></a>
+<figcaption>
+From left to right, input, reference mask, and prediction.
+</figcaption>
+</figure>
+<p>During <strong>training</strong>, a loss measures the disagreement between prediction and target. The optimizer updates the network parameters to reduce that loss. Common choices include binary cross-entropy or Dice loss for segmentation and mean absolute or squared error for intensity prediction.</p>
+<p>During <strong>inference</strong>, the trained network uses fixed weights. Only the input image is needed. The reference annotation in the second column lets us evaluate the prediction.</p>
+<p><a href="https://doi.org/10.48550/arXiv.2010.01663">Segmentation example source</a> · <a href="https://arxiv.org/abs/1505.04597">Original U-Net paper</a></p>
+<p><a href="#contents">↑ Back to contents</a></p>
+<h2 id="lesson-architecture">02 · How U-Net works</h2>
+<p><em>Seminar slides 7–10</em></p>
+<h3 id="convolutions-in-u-net">Convolutions in U-Net</h3>
+<p>A convolution applies a small filter, also called a kernel, across an image. At each location, the filter weights the values in a local neighborhood and sums them. The same weights are shared across locations. Different filters produce different feature maps, and successive layers combine them through nonlinear transformations.</p>
+<figure style="--size:40%">
+<a href="/images/unet/conv.gif"><img loading="lazy" src="/images/unet/conv.gif" alt="Convolution with a sliding kernel"></a>
+<figcaption>
+Convolution with a sliding kernel
+</figcaption>
+</figure>
+<h3 id="what-parameters-are-trained">What parameters are trained?</h3>
+<p>For a single input channel, a 3 × 3 kernel contains nine weights. With multiple channels each output filter has a kernel for every input channel. The model used in the seminar had approximately two million trainable parameters. The number depends on the architecture.</p>
+<figure style="--size:70%">
+<a href="/images/unet/conv_kernels_training.png"><img loading="lazy" src="/images/unet/conv_kernels_training.png" alt="Center: Original U-Net architecture. Follow the arrows down the left side, across the bottom and up the right side. Ronneberger et al., MICCAI 2015. Outside: Examples of convolution kernels from the seminar. Each small grid represents a set of filter weights."></a>
+<figcaption>
+Center: Original U-Net architecture. Follow the arrows down the left side, across the bottom and up the right side. Ronneberger et al., MICCAI 2015. Outside: Examples of convolution kernels from the seminar. Each small grid represents a set of filter weights.
+</figcaption>
+</figure>
+<h3 id="the-encoder-gathers-context">The encoder gathers context</h3>
+<p>Pooling reduces the spatial resolution. For example, a 2 × 2 pooling operation with stride 2 turns a 128 × 128 grid into a 64 × 64 grid. The number of feature channels typically increases as the grid shrinks. A feature deeper in the network can draw on a larger region of the original image, called its <strong>receptive field</strong>.</p>
+<figure style="--size:60%">
+<a href="/images/unet/encoder_features.png"><img loading="lazy" src="/images/unet/encoder_features.png" alt="The encoder gathers context"></a>
+<figcaption>
+The encoder gathers context
+</figcaption>
+</figure>
+<h3 id="the-decoder-combines-context-and-detail">The decoder combines context and detail</h3>
+<p>Upsampling increases spatial resolution again. Follow a horizontal arrow in the diagram. This <strong>skip connection</strong> passes features from the encoder to the decoder at a matching scale. Fine features help locate an edge, while deeper features help identify the structure. A final convolution maps those features to the requested output channels.</p>
+<figure style="--size:60%">
+<a href="/images/unet/decoder_features.png"><img loading="lazy" src="/images/unet/decoder_features.png" alt="The decoder combines context and detail"></a>
+<figcaption>
+The decoder combines context and detail
+</figcaption>
+</figure>
+<p><a href="#contents">↑ Back to contents</a></p>
+<h2 id="lesson-masks">03 · From patches to individual cells</h2>
+<p><em>Seminar slides 11–15</em></p>
+<h3 id="prepare-patches">Prepare patches</h3>
+<p>Prep the image patches for training. Training patch size need not fix inference size. 128<em>128, 256</em>256 only related how much context. Efficient application to big image region without duplicate calculation.</p>
+<figure style="--size:30%">
+<a href="/images/unet/patch.png"><img loading="lazy" src="/images/unet/patch.png" alt="A patch selected from a larger image and enlarged for inspection."></a>
+<figcaption>
+A patch selected from a larger image and enlarged for inspection.
+</figcaption>
+</figure>
+<p>Training on patches still allows a fully convolutional network to process larger compatible inputs. For images or volumes that exceed memory, use overlapping tiles. Retain the centers or blend predictions in overlapping areas to reduce seams.</p>
+<h3 id="turn-predictions-into-a-mask">Turn predictions into a mask</h3>
+<p>In a binary model with one output channel, the network produces a score, or logit, at each pixel. A sigmoid converts it to a probability between zero and one. Applying a threshold, here 0.5, gives a foreground mask.</p>
+<figure style="--size:100%">
+<a href="/images/unet/train_example.png"><img loading="lazy" src="/images/unet/train_example.png" alt="Compare the probability map in column three with the binary mask in column four."></a>
+<figcaption>
+Compare the probability map in column three with the binary mask in column four.
+</figcaption>
+</figure>
+<h3 id="separate-touching-cells">Separate touching cells</h3>
+<p>Semantic labels tell us which pixels belong to cells. If two cells touch, a continuous foreground region may include both. Instance labels give each cell its own ID.</p>
+<figure style="--size:100%">
+<a href="/images/unet/boundaries.png"><img loading="lazy" src="/images/unet/boundaries.png" alt="From left to right, image patch, foreground target with borders removed, removed border pixels and training weights."></a>
+<figcaption>
+From left to right, image patch, foreground target with borders removed, removed border pixels and training weights.
+</figcaption>
+</figure>
+<p>The example assigns the removed border pixels a background target and a loss weight of 4. Other pixels have weight 1. This makes errors at the border more costly during training. If the predicted gaps remain intact, connected-component labeling can assign separate IDs.</p>
+<h3 id="stardist-predicts-object-shapes">StarDist predicts object shapes</h3>
+<figure style="--size:100%">
+<a href="/images/unet/fig33.jpg"><img loading="lazy" src="/images/unet/fig33.jpg" alt="StarDist represents a candidate object by distances along rays and selects polygons from dense predictions. Schmidt et al., MICCAI 2018."></a>
+<figcaption>
+StarDist represents a candidate object by distances along rays and selects polygons from dense predictions. Schmidt et al., MICCAI 2018.
+</figcaption>
+</figure>
+<p>At each candidate location, StarDist predicts an object score and distances to the boundary along radial directions. Non-maximum suppression removes overlapping duplicate candidates. The resulting star-convex polygons represent individual objects.</p>
+<h3 id="cellpose-predicts-flows">Cellpose predicts flows</h3>
+<figure style="--size:100%">
+<a href="/images/unet/fig34.jpg"><img loading="lazy" src="/images/unet/fig34.jpg" alt="Cellpose predicts horizontal and vertical flows and a cell score. Following the flows groups pixels into masks. Stringer et al., Nature Methods 2021."></a>
+<figcaption>
+Cellpose predicts horizontal and vertical flows and a cell score. Following the flows groups pixels into masks. Stringer et al., Nature Methods 2021.
+</figcaption>
+</figure>
+<p>The original Cellpose model uses a residual encoder–decoder. Pixels belonging to the same cell tend to converge as they follow the predicted flow field. The grouping step assigns them a common instance ID.</p>
+<p><a href="#contents">↑ Back to contents</a></p>
+<h2 id="lesson-prediction">04 · Beyond segmentation</h2>
+<p><em>Seminar slides 16–20</em></p>
+<h3 id="changing-the-prediction-target">Changing the prediction target</h3>
+<p>The same encoder–decoder design can learn several tasks. The paired target determines what the output means and how to measure prediction errors.</p>
+<div style="overflow-x:auto"><table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Task</th>
+<th>Target</th>
+<th>Typical objective</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Segmentation</td>
+<td>Pixel classes or masks</td>
+<td>Cross-entropy or Dice loss</td>
+</tr>
+<tr class="even">
+<td>Denoising</td>
+<td>Higher-quality intensities</td>
+<td>Mean absolute or squared error</td>
+</tr>
+<tr class="odd">
+<td>Label-free prediction</td>
+<td>Another image channel</td>
+<td>Intensity regression</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="care-content-aware-image-restoration">CARE · Content-aware image restoration</h3>
+<p>Collect paired images of the same field under low and high signal-to-noise conditions. The higher-quality acquisition serves as a reference. A network trained on these pairs may help recover useful detail from lower-exposure images, reducing the light needed during acquisition.</p>
+<figure style="--size:50%">
+<a href="/images/unet/fig36.jpg"><img loading="lazy" src="/images/unet/fig36.jpg" alt="Compare the high-signal reference, noisy acquisition and restored image, especially in the enlarged regions. Weigert et al., Nature Methods 2018."></a>
+<figcaption>
+Compare the high-signal reference, noisy acquisition and restored image, especially in the enlarged regions. Weigert et al., Nature Methods 2018.
+</figcaption>
+</figure>
+<figure style="--size:50%">
+<a href="/images/unet/care.png"><img loading="lazy" src="/images/unet/care.png" alt="CARE training pipeline and example"></a>
+<figcaption>
+CARE training pipeline and example
+</figcaption>
+</figure>
+<p>Restoration tasks also include deconvolution and resolution enhancement. Each requires appropriate paired data. A useful check for punctate structures is whether restoration changes the number or intensity of detected spots.</p>
+<h3 id="allen-institute-label-free-prediction">Allen Institute · Label-free prediction</h3>
+<figure style="--size:50%">
+<a href="/images/unet/fig37.jpg"><img loading="lazy" src="/images/unet/fig37.jpg" alt="Bright-field input and measured fluorescence target. Ounkomol et al., Nature Methods 2018."></a>
+<figcaption>
+Bright-field input and measured fluorescence target. Ounkomol et al., Nature Methods 2018.
+</figcaption>
+</figure>
+<p>The Allen Institute example uses aligned transmitted-light and fluorescence volumes. A 3D U-Net learns from 64 × 64 × 32 voxel patches in Y, X, Z order. Once trained, the network can estimate fluorescence from a transmitted-light image alone.</p>
+<figure style="--size:50%">
+<a href="/images/unet/fig38.jpg"><img loading="lazy" src="/images/unet/fig38.jpg" alt="Predicting multiple cellular structures from transmitted-light data. Ounkomol et al., 2018."></a>
+<figcaption>
+Predicting multiple cellular structures from transmitted-light data. Ounkomol et al., 2018.
+</figcaption>
+</figure>
+<h3 id="what-could-your-images-predict">What could your images predict?</h3>
+<p>The seminar proposed three hypotheses to test.</p>
+<figure style="--size:80%">
+<a href="/images/unet/possibility.png"><img loading="lazy" src="/images/unet/possibility.png" alt="Possible projects"></a>
+<figcaption>
+Possible projects
+</figcaption>
+</figure>
+<p>A cell-level phase label requires a classification output. The other two examples predict an image. For each, ask whether the input contains the relevant information. Compare the nucleus, fibrillarin, centrin and membrane. Would you expect their locations to be equally predictable from bright-field images?</p>
+<p>Predicted fluorescence is an estimate. Compare it with measured fluorescence on independent samples and check the structures you intend to quantify.</p>
+<p><a href="https://doi.org/10.1038/s41592-018-0216-7">CARE paper</a> · <a href="https://doi.org/10.1038/s41592-018-0111-2">Label-free prediction paper</a></p>
+<p><a href="#contents">↑ Back to contents</a></p>
+<h2 id="lesson-training">05 · Preparing data and training</h2>
+<p><em>Seminar slides 21–22</em></p>
+<h3 id="prepare-representative-examples">Prepare representative examples</h3>
+<p>Include variation in cell density, morphology, signal quality and acquisition conditions. Inspect images and annotations together. In a 3D volume, check the labels across neighboring slices.</p>
+<p>For manual annotation, the seminar highlights napari and ITK-SNAP. For an iterative workflow, start with an existing segmentation model, review its output, correct mistakes and add reviewed examples to the training set. Include difficult fields so that systematic mistakes remain visible.</p>
+<figure style="--size:50%">
+<a href="/images/unet/training_data_cellpose.png"><img loading="lazy" src="/images/unet/training_data_cellpose.png" alt="Iterative Training in CellPose"></a>
+<figcaption>
+Iterative Training in CellPose
+</figcaption>
+</figure>
+<figure style="--size:50%">
+<a href="/images/unet/training_data_allen.png"><img loading="lazy" src="/images/unet/training_data_allen.png" alt="Incremental Training in Allen Cell and Structure Segmenter"></a>
+<figcaption>
+Incremental Training in Allen Cell and Structure Segmenter
+</figcaption>
+</figure>
+<h3 id="train-and-select-a-model">Train and select a model</h3>
+<ol type="1">
+<li><strong>Split the data first.</strong> Keep related fields from the same specimen together when testing performance on new specimens. Extract patches after assigning the splits.</li>
+<li><strong>Prepare training patches.</strong> Apply the same geometric transformation to each image and mask. Use rotations or reflections only when they make sense for the experiment.</li>
+<li><strong>Monitor validation loss.</strong> Use validation data to choose the checkpoint and threshold. Reserve the test set for the final evaluation.</li>
+</ol>
+<figure style="--size:50%">
+<a href="/images/unet/fig45.jpg"><img loading="lazy" src="/images/unet/fig45.jpg" alt="Training and validation loss over 20 epochs in the seminar example."></a>
+<figcaption>
+Training and validation loss over 20 epochs in the seminar example.
+</figcaption>
+</figure>
+<p>Both curves generally decrease, with a temporary increase near epoch 15. Look at predicted masks alongside the curves. A lower loss may still leave some neighboring cells connected.</p>
+<h3 id="starting-with-a-pretrained-model">Starting with a pretrained model</h3>
+<p>Try the model on representative images from your experiment. Inspect the failure cases before deciding whether to adjust settings, annotate additional examples or retrain.</p>
+<p><a href="#contents">↑ Back to contents</a></p>
+<h2 id="lesson-lab">06 · U-Net in Google Colab</h2>
+<p><em>Seminar slide 23</em></p>
+<p>The two links below correspond to the QR codes in the seminar. Start with the baseline and compare the training setup in the second notebook.</p>
+<p><a href="https://colab.research.google.com/drive/11J080SNfKGuKIQifgDd9rYF2XXvqFUTP">Open baseline in Colab</a></p>
+<p><a href="https://colab.research.google.com/drive/1eCAoWh7xBSYvazSgQpKfu-QY2uT0rE1f">Open the second seminar notebook</a></p>
+<h3 id="under-development">Under development</h3>
+<p>Both notebook filenames refer to TissueNet. The seminar screenshot shows LIVECell. Check the data-loading cells before running either notebook. Dataset access and a complete run in a fresh Colab session still need verification.</p>
+<h3 id="follow-the-training-workflow">Follow the training workflow</h3>
+<ol type="1">
+<li>Save a working copy in Google Drive. Check the input paths and display an image with its mask.</li>
+<li>Locate the patch size, training and validation split, and loss function. Check how touching objects are labeled.</li>
+<li>Follow the training and validation loss curves. Inspect the predictions on a held-out field.</li>
+<li>Compare input, reference, probability map and thresholded mask. Find a dim object and a touching pair. How well does the prediction preserve each?</li>
+</ol>
+<p><a href="#separate-touching-cells">Review the seminar example</a></p>
+<p><a href="#contents">↑ Back to contents</a></p>
+<h2 id="lesson-extensions">07 · Extensions and evaluation</h2>
+<p><em>Seminar slides 24–28</em></p>
+<h3 id="extensions-of-u-net">Extensions of U-Net</h3>
+<ul>
+<li><strong>3D U-Net</strong> extends convolution and spatial context across image volumes.</li>
+<li><strong>Alternative encoders</strong> change the feature extractor and can use pretrained weights.</li>
+<li><strong>nnU-Net</strong> configures much of the segmentation pipeline from the dataset, including preprocessing, patch size and network configuration.</li>
+</ul>
+<p>The seminar references 3D U-Net (Çiçek et al., 2016) and nnU-Net (Isensee et al., Nature Methods 2021).</p>
+<h3 id="evaluating-useful-predictions">Evaluating useful predictions</h3>
+<div style="overflow-x:auto"><table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Application</th>
+<th>Image-level checks</th>
+<th>Biological checks</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Segmentation</td>
+<td>Dice, IoU, merges and splits</td>
+<td>Cell counts, sizes and downstream measurements</td>
+</tr>
+<tr class="even">
+<td>Restoration or prediction</td>
+<td>Mean absolute error, structural similarity, local error maps</td>
+<td>Structure preservation and intensity bias</td>
+</tr>
+<tr class="odd">
+<td>Generalization</td>
+<td>Held-out specimens and conditions</td>
+<td>Reliability in the intended experiment</td>
+</tr>
+</tbody>
+</table></div>
+<figure style="--size:40%">
+<a href="/images/unet/fig49.jpg"><img loading="lazy" src="/images/unet/fig49.jpg" alt="Prediction performance by structure in the seminar’s label-free example. Compare the spread and median across structures."></a>
+<figcaption>
+Prediction performance by structure in the seminar’s label-free example. Compare the spread and median across structures.
+</figcaption>
+</figure>
+<p>Pearson correlation measures how intensities vary together. A prediction can correlate well with the reference even if its intensities are systematically too low. Report failures alongside averages.</p>
+<h3 id="take-home-messages">Take-home messages</h3>
+<p>U-Net combines information across spatial scales. The target defines the task, and the biological question determines how to validate the output. What paired examples could answer your imaging question?</p>
+<p>The <a href="https://centerforlivingsystems.uchicago.edu/ai-quantitative-imaging/">CLS AI+ Quantitative Imaging Facility</a> supports method selection, project design, segmentation, tracking, feature extraction and training.</p>
+<h3 id="reference-segmentation-metrics">Reference · Segmentation metrics</h3>
+<p>For a predicted mask A and reference mask B, <strong>intersection over union</strong> (IoU) divides their overlap by their union. <strong>Dice</strong> divides twice their overlap by the sum of their areas.</p>
+<p>For object-level evaluation, choose an IoU threshold and match predictions to reference objects one-to-one. Count accepted pairs as true positives (TP), unmatched predictions as false positives (FP) and missed reference objects as false negatives (FN).</p>
+<ul>
+<li><strong>Precision</strong> = TP / (TP + FP). How many predictions match a reference object?</li>
+<li><strong>Recall</strong> = TP / (TP + FN). How many reference objects did the model find?</li>
+</ul>
+<p>Report the threshold and matching rule. See the <a href="https://doi.org/10.1101/2024.01.28.577670">evaluation example cited on slide 28</a>.</p>
+<p><a href="#contents">↑ Back to contents</a></p>
+
+</div>

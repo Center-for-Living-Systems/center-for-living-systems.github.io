@@ -8,11 +8,11 @@ permalink: /quantitative-imaging-tutorials/
 
 Learn to analyze microscopy images at your own pace with the CLS AI+ Quantitative Imaging Facility.
 
-## [U-Net for Biomedical Image Segmentation](/quantitative-imaging-tutorials/unet/)
+## [U-Net for Biological Imaging: Segmentation and Beyond](/quantitative-imaging-tutorials/unet/)
 
-**Draft preview** · Explore how a U-Net turns an image into a mask and why a high overlap score can hide an error in cell counts.
+**Under development** · Seven illustrated chapters cover U-Net, cell segmentation, image restoration, label-free prediction and model evaluation, with links to the seminar notebooks.
 
-[Read the U-Net preview →](/quantitative-imaging-tutorials/unet/)
+[Open the U-Net tutorial →](/quantitative-imaging-tutorials/unet/)
 
 ## Cell Segmentation with Cellpose
 
