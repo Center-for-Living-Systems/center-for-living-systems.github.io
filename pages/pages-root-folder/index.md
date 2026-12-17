@@ -5,8 +5,7 @@
 # this work, you have to use › layout: frontpage
 #
 layout: frontpage
-header:
-  image_fullwidth: main_masthead.png
+header: false
 widget1:
   title: "Center for Living System Information"
   url: 'https://centerforlivingsystems.uchicago.edu/'
